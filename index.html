@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>งานเทศกาลวันลอยกระทง 3D | Loy Krathong 3D Festival</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Three.js Library via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Simplex Noise for procedural waves and natural motion -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/simplex-noise/2.4.0/simplex-noise.min.js"></script>
+</head>
+<body>
+  <!-- 3D WebGL Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- UI Overlay Layer -->
+  <div id="ui-overlay">
+    <!-- Top Navigation Bar -->
+    <header class="top-bar">
+      <div class="brand-badge">
+        <div class="brand-icon">🪷</div>
+        <div class="brand-titles">
+          <h1>เทศกาลวันลอยกระทง 3D</h1>
+          <p>สัมผัสค่ำคืนวันเพ็ญเดือนสิบสอง • ริมฝั่งแม่น้ำเจ้าพระยา</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <!-- Audio BGM Button -->
+        <button id="btn-audio" class="hud-btn" title="เปิด/ปิดดนตรีไทยบรรเลงและเสียงบรรยากาศ">
+          <span id="audio-icon">🎵</span> <span id="audio-text">เปิดเสียงดนตรี</span>
+        </button>
+
+        <!-- Fireworks Button -->
+        <button id="btn-fireworks" class="hud-btn" title="จุดพลุดอกไม้ไฟ">
+          <span>🎆</span> <span>จุดพลุฉลอง</span>
+        </button>
+
+        <!-- Camera Switcher -->
+        <button id="btn-camera" class="hud-btn" title="สลับมุมมองกล้อง">
+          <span id="cam-icon">👁️</span> <span id="cam-text">มุมมองบุคคลที่ 1</span>
+        </button>
+
+        <!-- Help Instructions -->
+        <button id="btn-help" class="hud-btn" title="วิธีเล่น">
+          <span>❓</span> <span>วิธีเล่น</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Center Crosshair for FPS navigation -->
+    <div id="crosshair"></div>
+
+    <!-- Interaction Prompt (e.g. กด [E] เพื่อร่วมกิจกรรม) -->
+    <div id="interaction-prompt">
+      <span class="key-badge">E</span>
+      <span id="prompt-desc" class="prompt-text">กด E เพื่อประดิษฐ์และลอยกระทง</span>
+    </div>
+
+    <!-- Bottom Bar -->
+    <footer class="bottom-bar">
+      <!-- Controls Help Panel -->
+      <div class="controls-help">
+        <div class="help-title">การควบคุมการเดิน</div>
+        <div class="help-keys">
+          <div class="help-item"><span>W</span><span>A</span><span>S</span><span>D</span> เดินสำรวจ</div>
+          <div class="help-item"><span>เมาส์</span> หันมองรอบทิศ</div>
+          <div class="help-item"><span>Shift</span> วิ่ง</div>
+          <div class="help-item"><span>E</span> ทำกิจกรรม</div>
+          <div class="help-item"><span>V</span> สลับมุมมอง</div>
+        </div>
+      </div>
+
+      <!-- Main Action Hub -->
+      <div class="main-action-hub">
+        <button id="btn-float-krathong" class="float-krathong-btn">
+          <span>🪷</span>
+          <span>ลอยกระทงลงแม่น้ำ</span>
+        </button>
+        <button id="btn-float-lantern" class="float-lantern-btn">
+          <span>🏮</span>
+          <span>ปล่อยโคมลอยยี่เป็ง</span>
+        </button>
+      </div>
+
+      <!-- Mini Radar / Compass -->
+      <div class="radar-container" title="เรดาร์แสดงตำแหน่งภายในงานวัด">
+        <canvas id="radar-canvas" width="140" height="140"></canvas>
+        <div class="radar-sweep"></div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Mobile Touch Virtual Controls -->
+  <div id="mobile-controls">
+    <div id="joystick-zone" class="joystick-zone">
+      <div id="joystick-knob" class="joystick-knob"></div>
+    </div>
+    <div class="mobile-action-btns">
+      <button id="btn-mobile-interact" class="mobile-btn" title="ร่วมกิจกรรม">✨</button>
+      <button id="btn-mobile-jump" class="mobile-btn" title="กระโดด">🔺</button>
+      <button id="btn-mobile-float" class="mobile-btn" style="background: linear-gradient(135deg, #ff9100, #ff5722);" title="ลอยกระทง">🪷</button>
+    </div>
+  </div>
+
+  <!-- Toast Notification Notification -->
+  <div id="toast-notification">
+    <span id="toast-icon">✨</span>
+    <span id="toast-msg">ยินดีต้อนรับสู่เทศกาลลอยกระทง!</span>
+  </div>
+
+  <!-- ══════════════════ MODALS ══════════════════ -->
+
+  <!-- Modal: Krathong Customizer & Floating Workshop -->
+  <div id="modal-krathong" class="modal-overlay">
+    <div class="modal-card">
+      <button class="modal-close-btn" data-close="modal-krathong">&times;</button>
+      <div class="modal-header">
+        <h2>🪷 ซุ้มประดิษฐ์กระทงวิจิตร</h2>
+        <p>เลือกตกแต่งกระทงตามแบบประเพณีไทย พร้อมเขียนคำอธิษฐานขอขมาพระแม่คงคา</p>
+      </div>
+
+      <div class="customizer-grid">
+        <!-- 3D Krathong Preview -->
+        <div class="preview-container">
+          <canvas id="krathong-preview-canvas" width="280" height="200"></canvas>
+        </div>
+
+        <!-- Customization Options -->
+        <div class="options-container">
+          <!-- Base Choice -->
+          <div class="option-group">
+            <label>ฐานกระทง (Base Material)</label>
+            <div class="choices-row" id="choice-base">
+              <button class="choice-chip selected" data-val="banana">หยวกกล้วยแท้</button>
+              <button class="choice-chip" data-val="lotus">ฐานใบบัวหลวง</button>
+              <button class="choice-chip" data-val="bread">ขนมปังรักษ์โลก</button>
+              <button class="choice-chip" data-val="coconut">กะลามะพร้าว</button>
+            </div>
+          </div>
+
+          <!-- Petals Choice -->
+          <div class="option-group">
+            <label>รูปแบบกลีบกระทง (Petal Style)</label>
+            <div class="choices-row" id="choice-petals">
+              <button class="choice-chip selected" data-val="paka">กลีบผกาซ้อนทอง</button>
+              <button class="choice-chip" data-val="pink_lotus">กลีบบัวชมพูพิกุล</button>
+              <button class="choice-chip" data-val="gold_leaf">กลีบตองตานีขลิบทอง</button>
+            </div>
+          </div>
+
+          <!-- Flower Choice -->
+          <div class="option-group">
+            <label>ดอกไม้บูชา (Sacred Flowers)</label>
+            <div class="choices-row" id="choice-flower">
+              <button class="choice-chip selected" data-val="marigold">ดอกดาวเรืองมงคล</button>
+              <button class="choice-chip" data-val="orchid">ดอกกล้วยไม้งาม</button>
+              <button class="choice-chip" data-val="mixed">มาลัยดอกรักและมะลิ</button>
+            </div>
+          </div>
+
+          <!-- Candle Color Choice -->
+          <div class="option-group">
+            <label>สีเปลวเทียนและธูป (Candle & Incense)</label>
+            <div class="choices-row" id="choice-candle">
+              <button class="choice-chip selected" data-val="gold">สีทองอร่าม</button>
+              <button class="choice-chip" data-val="red">สีแดงมงคล</button>
+              <button class="choice-chip" data-val="white">สีขาวบริสุทธิ์</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Wish Box -->
+      <div class="wish-box">
+        <label>เขียนคำอธิษฐานลอยไปกับสายน้ำ</label>
+        <input type="text" id="wish-input" class="wish-input" placeholder="พิมพ์คำอธิษฐานของคุณที่นี่..." maxlength="80" value="ขอขมาพระแม่คงคา ขอให้ชีวิตร่มเย็นเป็นสุข ปราศจากทุกข์โศกโรคภัย">
+        <div class="preset-wishes">
+          <span class="preset-chip" data-wish="ขอขมาพระแม่คงคา และขอพรความร่มเย็นเป็นสุข">🙏 ขอขมาแม่คงคา</span>
+          <span class="preset-chip" data-wish="ขอให้ครอบครัวอบอุ่น สุขภาพแข็งแรงตลอดปี">👨‍👩‍👧‍👦 สุขภาพครอบครัว</span>
+          <span class="preset-chip" data-wish="ขอให้การงานการเงินเจริญรุ่งเรือง ประสบความสำเร็จ">💰 การงานก้าวหน้า</span>
+          <span class="preset-chip" data-wish="ขอให้สมหวังในความรัก พบคู่ครองที่ดีมีศีลเสมอกัน">💖 ความรักสมหวัง</span>
+          <span class="preset-chip" data-wish="ลอยเคราะห์ ลอยโศก สิ่งไม่ดีจงลอยไปกับสายน้ำ">🌊 ลอยเคราะห์ลอยโศก</span>
+        </div>
+      </div>
+
+      <button id="btn-confirm-float" class="modal-submit-btn">
+        <span>🪷</span>
+        <span>จุดธูปเทียน & ปล่อยกระทงลงสู่แม่น้ำ</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal: Sky Lantern (โคมลอยยี่เป็ง) -->
+  <div id="modal-lantern" class="modal-overlay">
+    <div class="modal-card" style="max-width: 500px;">
+      <button class="modal-close-btn" data-close="modal-lantern">&times;</button>
+      <div class="modal-header">
+        <h2>🏮 ซุ้มปล่อยโคมลอยประทีปยี่เป็ง</h2>
+        <p>จุดประทีปบูชาพระเกศแก้วจุฬามณี ปล่อยความทุกข์โศกขึ้นสู่สรวงสวรรค์</p>
+      </div>
+
+      <div class="wish-box">
+        <label>คำอธิษฐานบูชาโคมลอย</label>
+        <input type="text" id="lantern-wish-input" class="wish-input" placeholder="พิมพ์คำอธิษฐาน..." value="ขอให้ชีวิตสว่างไสวเหมือนดั่งแสงประทีป">
+      </div>
+
+      <div class="option-group" style="margin-top: 15px;">
+        <label>สีโคมประทีป</label>
+        <div class="choices-row" id="choice-lantern-color">
+          <button class="choice-chip selected" data-color="#ffb74d">สีส้มอบอุ่น</button>
+          <button class="choice-chip" data-color="#ff80ab">สีชมพูอ่อน</button>
+          <button class="choice-chip" data-color="#80d8ff">สีฟ้าประภัสสร</button>
+          <button class="choice-chip" data-color="#ffd54f">สีทองสุกสกาว</button>
+        </div>
+      </div>
+
+      <button id="btn-confirm-lantern" class="modal-submit-btn" style="background: linear-gradient(135deg, #ab47bc 0%, #7b1fa2 100%);">
+        <span>🏮</span>
+        <span>ปล่อยโคมลอยขึ้นสู่ท้องฟ้า</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal: Fortune Sticks (เซียมซีเสี่ยงทาย) -->
+  <div id="modal-fortune" class="modal-overlay">
+    <div class="modal-card" style="max-width: 540px;">
+      <button class="modal-close-btn" data-close="modal-fortune">&times;</button>
+      <div class="modal-header">
+        <h2>🎋 เซียมซีเสี่ยงทายวัดไทย</h2>
+        <p>ตั้งจิตอธิษฐาน นึกถึงสิ่งศักดิ์สิทธิ์ แล้วกดเขย่ากระบอกเซียมซี</p>
+      </div>
+
+      <div class="fortune-container">
+        <div id="fortune-cylinder" class="fortune-cylinder">
+          <span style="font-size: 38px;">🎋</span>
+        </div>
+        <button id="btn-shake-fortune" class="hud-btn" style="margin: 0 auto; padding: 10px 24px; font-size: 15px;">
+          <span>🎲</span> <span>กดเพื่อเขย่าเซียมซี</span>
+        </button>
+
+        <div id="fortune-result" class="fortune-result-card">
+          <div id="fortune-num" class="fortune-number">ใบที่ ๑๕</div>
+          <div id="fortune-poem" class="fortune-poem">"น้ำใสไหลเย็นเห็นตัวปลา ดวงชะตาเจิดจรัสดั่งจันทรา..."</div>
+          <div id="fortune-desc" class="fortune-meaning">คำทำนาย: มีเกณฑ์ได้รับโชคลาภ สิ่งที่หวังไว้จะสำเร็จราบรื่น</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Balloon Dart Mini-game (ปาโป่งงานวัด) -->
+  <div id="modal-dart" class="modal-overlay">
+    <div class="modal-card" style="max-width: 600px;">
+      <button class="modal-close-btn" data-close="modal-dart">&times;</button>
+      <div class="modal-header">
+        <h2>🎯 ซุ้มเกมปาโป่งหรรษางานวัด</h2>
+        <p>คลิกที่ลูกโป่งเพื่อปาลูกดอกสะสมแต้มลุ้นรับรางวัลตุ๊กตาตัวใหญ่!</p>
+      </div>
+
+      <div class="dart-score-bar">
+        <span>ลูกดอกคงเหลือ: <span id="darts-left">5</span> ดอก</span>
+        <span>คะแนน: <span id="darts-score">0</span> แต้ม</span>
+      </div>
+
+      <div id="dart-board" class="dart-game-board">
+        <!-- Generated Balloons will appear here -->
+      </div>
+
+      <div style="text-align: center;">
+        <button id="btn-reset-dart" class="hud-btn" style="margin: 0 auto;">
+          <span>🔄</span> <span>เริ่มเกมใหม่</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Thai Street Food Stall (ซุ้มขนมไทยและของกิน) -->
+  <div id="modal-food" class="modal-overlay">
+    <div class="modal-card" style="max-width: 550px;">
+      <button class="modal-close-btn" data-close="modal-food">&times;</button>
+      <div class="modal-header">
+        <h2>🍡 ซุ้มขนมไทยโบราณและของกินงานวัด</h2>
+        <p>ลิ้มรสชาติและสัมผัสความอบอุ่นของอาหารไทยดั้งเดิม</p>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 15px;">
+        <div style="background: rgba(255,255,255,0.06); padding: 12px; border-radius: 12px; border: 1px solid rgba(255,200,59,0.2);">
+          <div style="font-size: 28px; margin-bottom: 4px;">🥥</div>
+          <div style="font-weight: 600; color: var(--primary-gold);">ขนมครกโบราณเตาถ่าน</div>
+          <div style="font-size: 12px; color: var(--text-muted);">หน้าต้นหอม ข้าวโพดหวาน เผือก หอมกรุ่นกะทิสด</div>
+        </div>
+        <div style="background: rgba(255,255,255,0.06); padding: 12px; border-radius: 12px; border: 1px solid rgba(255,200,59,0.2);">
+          <div style="font-size: 28px; margin-bottom: 4px;">🍢</div>
+          <div style="font-weight: 600; color: var(--primary-gold);">ลูกชุบชาววัง</div>
+          <div style="font-size: 12px; color: var(--text-muted);">ถั่วกวนอบควันเทียนชุบวุ้นใส รูปร่างผลไม้งดงาม</div>
+        </div>
+        <div style="background: rgba(255,255,255,0.06); padding: 12px; border-radius: 12px; border: 1px solid rgba(255,200,59,0.2);">
+          <div style="font-size: 28px; margin-bottom: 4px;">🍹</div>
+          <div style="font-weight: 600; color: var(--primary-gold);">น้ำมะพร้าวเผาและน้ำลำไย</div>
+          <div style="font-size: 12px; color: var(--text-muted);">หวานหอมสดชื่น ดับกระหายยามค่ำคืน</div>
+        </div>
+        <div style="background: rgba(255,255,255,0.06); padding: 12px; border-radius: 12px; border: 1px solid rgba(255,200,59,0.2);">
+          <div style="font-size: 28px; margin-bottom: 4px;">🍜</div>
+          <div style="font-weight: 600; color: var(--primary-gold);">ผัดไทยกุ้งสดห่อไข่</div>
+          <div style="font-size: 12px; color: var(--text-muted);">เส้นจันทน์เหนียวนุ่ม น้ำมะขามเข้มข้นรสกลมกล่อม</div>
+        </div>
+      </div>
+      <p style="text-align: center; font-size: 13px; color: #ffe082;">แม่ค้า: "เชิญแวะชิมขนมอร่อยๆ ก่อนไปลอยกระทงที่ท่าน้ำนะจ๊ะ!"</p>
+    </div>
+  </div>
+
+  <!-- Modal: Help / Instructions -->
+  <div id="modal-help" class="modal-overlay">
+    <div class="modal-card" style="max-width: 580px;">
+      <button class="modal-close-btn" data-close="modal-help">&times;</button>
+      <div class="modal-header">
+        <h2>🏮 ยินดีต้อนรับสู่งานลอยกระทง 3D</h2>
+        <p>คู่มือแนะนำการเดินเที่ยวชมและร่วมกิจกรรมในโลกเสมือนจริง</p>
+      </div>
+
+      <div style="font-size: 14px; line-height: 1.8; color: #e2e8f0; display: flex; flex-direction: column; gap: 12px;">
+        <div>
+          <strong style="color: var(--primary-gold);">🚶‍♂️ การเคลื่อนที่และสำรวจ:</strong><br>
+          • กด <strong>W, A, S, D</strong> หรือปุ่มลูกศร เพื่อเดินสำรวจบริเวณงานวัดและริมแม่น้ำ<br>
+          • ขยับ <strong>เมาส์</strong> เพื่อหันมองทิวทัศน์รอบตัว (คลิกที่หน้าจอเพื่อล็อคเมาส์)<br>
+          • กด <strong>Shift</strong> เพื่อวิ่งเร็วขึ้น | กด <strong>Spacebar</strong> เพื่อกระโดด<br>
+          • กด <strong>V</strong> เพื่อสลับระหว่างมุมมองบุคคลที่ 1 (เดินสมจริง) และมุมมองบุคคลที่ 3
+        </div>
+
+        <div>
+          <strong style="color: var(--primary-gold);">✨ กิจกรรมภายในงาน:</strong><br>
+          • <strong>ท่าน้ำลอยกระทง:</strong> เดินไปยังท่าน้ำ หรือกดปุ่ม <em>"ลอยกระทงลงแม่น้ำ"</em> เพื่อประดิษฐ์กระทง เลือกใบตอง ดอกไม้ ธูปเทียน และเขียนคำอธิษฐานปล่อยลอยไปตามกระแสน้ำ<br>
+          • <strong>โคมลอยยี่เป็ง:</strong> ปล่อยโคมลอยประทีปส่องสว่างขึ้นสู่ท้องฟ้าดวงดาว<br>
+          • <strong>ซุ้มวัดและกิจกรรม:</strong> เดินเข้าไปใกล้ซุ้มเซียมซี, ซุ้มเกมปาโป่ง, ซุ้มของกิน แล้วกด <strong>[E]</strong> เพื่อร่วมสนุก<br>
+          • <strong>จุดพลุ:</strong> กดปุ่ม <em>"จุดพลุฉลอง"</em> เพื่อยิงดอกไม้ไฟสวยงามเหนือแม่น้ำ
+        </div>
+
+        <div>
+          <strong style="color: var(--primary-gold);">📱 การใช้งานบนมือถือ:</strong><br>
+          • ใช้นิ้วเลื่อนจอยสติ๊กจำลองทางด้านซ้ายเพื่อเดิน และใช้นิ้วลากหน้าจอด้านขวาเพื่อหันมอง
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/audio.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/krathong.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/npc.js"></script>
+  <script src="js/controls.js"></script>
+  <script src="js/activities.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
